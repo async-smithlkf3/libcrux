@@ -1,6 +1,7 @@
 /* MIT License
  *
- * Copyright (c) 2016-2020 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2022-2023 HACL* Contributors
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -26,7 +27,10 @@
 
 #include "internal/Hacl_Krmllib.h"
 #include "internal/Hacl_Hash_SHA2.h"
+#include "internal/Hacl_Ed25519_PrecompTable.h"
 #include "internal/Hacl_Curve25519_51.h"
+#include "internal/Hacl_Bignum_Base.h"
+#include "internal/Hacl_Bignum25519_51.h"
 
 static inline void fsum(uint64_t *out, uint64_t *a, uint64_t *b)
 {
@@ -1333,6 +1337,7 @@ void Hacl_Impl_Ed25519_Ladder_point_mul(uint64_t *out, uint8_t *scalar, uint64_t
       tmp,
       (uint32_t)20U * sizeof (uint64_t)););
   Hacl_Impl_Ed25519_PointConstants_make_point_inf(out);
+  uint64_t tmp0[20U] = { 0U };
   for (uint32_t i0 = (uint32_t)0U; i0 < (uint32_t)64U; i0++)
   {
     KRML_MAYBE_FOR4(i,
@@ -1340,46 +1345,60 @@ void Hacl_Impl_Ed25519_Ladder_point_mul(uint64_t *out, uint8_t *scalar, uint64_t
       (uint32_t)4U,
       (uint32_t)1U,
       Hacl_Impl_Ed25519_PointDouble_point_double(out, out););
-    uint32_t bk = (uint32_t)256U;
-    uint64_t mask_l = (uint64_t)15U;
-    uint32_t i1 = (bk - (uint32_t)4U * i0 - (uint32_t)4U) / (uint32_t)64U;
-    uint32_t j = (bk - (uint32_t)4U * i0 - (uint32_t)4U) % (uint32_t)64U;
-    uint64_t p1 = bscalar[i1] >> j;
-    uint64_t ite;
-    if (i1 + (uint32_t)1U < (uint32_t)4U && (uint32_t)0U < j)
-    {
-      ite = p1 | bscalar[i1 + (uint32_t)1U] << ((uint32_t)64U - j);
-    }
-    else
-    {
-      ite = p1;
-    }
-    uint64_t bits_l = ite & mask_l;
-    uint64_t a_bits_l[20U] = { 0U };
-    memcpy(a_bits_l, (uint64_t *)table, (uint32_t)20U * sizeof (uint64_t));
-    KRML_MAYBE_FOR15(i2,
+    uint32_t k = (uint32_t)256U - (uint32_t)4U * i0 - (uint32_t)4U;
+    uint64_t bits_l = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)4U, bscalar, k, (uint32_t)4U);
+    memcpy(tmp0, (uint64_t *)table, (uint32_t)20U * sizeof (uint64_t));
+    KRML_MAYBE_FOR15(i1,
       (uint32_t)0U,
       (uint32_t)15U,
       (uint32_t)1U,
-      uint64_t c = FStar_UInt64_eq_mask(bits_l, (uint64_t)(i2 + (uint32_t)1U));
-      const uint64_t *res_j = table + (i2 + (uint32_t)1U) * (uint32_t)20U;
+      uint64_t c = FStar_UInt64_eq_mask(bits_l, (uint64_t)(i1 + (uint32_t)1U));
+      const uint64_t *res_j = table + (i1 + (uint32_t)1U) * (uint32_t)20U;
       for (uint32_t i = (uint32_t)0U; i < (uint32_t)20U; i++)
       {
-        uint64_t *os = a_bits_l;
-        uint64_t x = (c & res_j[i]) | (~c & a_bits_l[i]);
+        uint64_t *os = tmp0;
+        uint64_t x = (c & res_j[i]) | (~c & tmp0[i]);
         os[i] = x;
       });
-    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, a_bits_l);
+    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, tmp0);
   }
+}
+
+static inline void precomp_get_consttime(const uint64_t *table, uint64_t bits_l, uint64_t *tmp)
+{
+  memcpy(tmp, (uint64_t *)table, (uint32_t)20U * sizeof (uint64_t));
+  KRML_MAYBE_FOR15(i0,
+    (uint32_t)0U,
+    (uint32_t)15U,
+    (uint32_t)1U,
+    uint64_t c = FStar_UInt64_eq_mask(bits_l, (uint64_t)(i0 + (uint32_t)1U));
+    const uint64_t *res_j = table + (i0 + (uint32_t)1U) * (uint32_t)20U;
+    for (uint32_t i = (uint32_t)0U; i < (uint32_t)20U; i++)
+    {
+      uint64_t *os = tmp;
+      uint64_t x = (c & res_j[i]) | (~c & tmp[i]);
+      os[i] = x;
+    });
 }
 
 static inline void point_mul_g(uint64_t *out, uint8_t *scalar)
 {
-  uint64_t g[20U] = { 0U };
-  uint64_t *gx = g;
-  uint64_t *gy = g + (uint32_t)5U;
-  uint64_t *gz = g + (uint32_t)10U;
-  uint64_t *gt = g + (uint32_t)15U;
+  uint64_t bscalar[4U] = { 0U };
+  KRML_MAYBE_FOR4(i,
+    (uint32_t)0U,
+    (uint32_t)4U,
+    (uint32_t)1U,
+    uint64_t *os = bscalar;
+    uint8_t *bj = scalar + i * (uint32_t)8U;
+    uint64_t u = load64_le(bj);
+    uint64_t r = u;
+    uint64_t x = r;
+    os[i] = x;);
+  uint64_t q1[20U] = { 0U };
+  uint64_t *gx = q1;
+  uint64_t *gy = q1 + (uint32_t)5U;
+  uint64_t *gz = q1 + (uint32_t)10U;
+  uint64_t *gt = q1 + (uint32_t)15U;
   gx[0U] = (uint64_t)0x00062d608f25d51aU;
   gx[1U] = (uint64_t)0x000412a4b4f6592aU;
   gx[2U] = (uint64_t)0x00075b7171a4b31dU;
@@ -1400,62 +1419,70 @@ static inline void point_mul_g(uint64_t *out, uint8_t *scalar)
   gt[2U] = (uint64_t)0x0002af8df483c27eU;
   gt[3U] = (uint64_t)0x000332b375274732U;
   gt[4U] = (uint64_t)0x00067875f0fd78b7U;
-  uint64_t bscalar[4U] = { 0U };
-  KRML_MAYBE_FOR4(i,
-    (uint32_t)0U,
-    (uint32_t)4U,
-    (uint32_t)1U,
-    uint64_t *os = bscalar;
-    uint8_t *bj = scalar + i * (uint32_t)8U;
-    uint64_t u = load64_le(bj);
-    uint64_t r = u;
-    uint64_t x = r;
-    os[i] = x;);
+  uint64_t
+  q2[20U] =
+    {
+      (uint64_t)13559344787725U, (uint64_t)2051621493703448U, (uint64_t)1947659315640708U,
+      (uint64_t)626856790370168U, (uint64_t)1592804284034836U, (uint64_t)1781728767459187U,
+      (uint64_t)278818420518009U, (uint64_t)2038030359908351U, (uint64_t)910625973862690U,
+      (uint64_t)471887343142239U, (uint64_t)1298543306606048U, (uint64_t)794147365642417U,
+      (uint64_t)129968992326749U, (uint64_t)523140861678572U, (uint64_t)1166419653909231U,
+      (uint64_t)2009637196928390U, (uint64_t)1288020222395193U, (uint64_t)1007046974985829U,
+      (uint64_t)208981102651386U, (uint64_t)2074009315253380U
+    };
+  uint64_t
+  q3[20U] =
+    {
+      (uint64_t)557549315715710U, (uint64_t)196756086293855U, (uint64_t)846062225082495U,
+      (uint64_t)1865068224838092U, (uint64_t)991112090754908U, (uint64_t)522916421512828U,
+      (uint64_t)2098523346722375U, (uint64_t)1135633221747012U, (uint64_t)858420432114866U,
+      (uint64_t)186358544306082U, (uint64_t)1044420411868480U, (uint64_t)2080052304349321U,
+      (uint64_t)557301814716724U, (uint64_t)1305130257814057U, (uint64_t)2126012765451197U,
+      (uint64_t)1441004402875101U, (uint64_t)353948968859203U, (uint64_t)470765987164835U,
+      (uint64_t)1507675957683570U, (uint64_t)1086650358745097U
+    };
+  uint64_t
+  q4[20U] =
+    {
+      (uint64_t)1129953239743101U, (uint64_t)1240339163956160U, (uint64_t)61002583352401U,
+      (uint64_t)2017604552196030U, (uint64_t)1576867829229863U, (uint64_t)1508654942849389U,
+      (uint64_t)270111619664077U, (uint64_t)1253097517254054U, (uint64_t)721798270973250U,
+      (uint64_t)161923365415298U, (uint64_t)828530877526011U, (uint64_t)1494851059386763U,
+      (uint64_t)662034171193976U, (uint64_t)1315349646974670U, (uint64_t)2199229517308806U,
+      (uint64_t)497078277852673U, (uint64_t)1310507715989956U, (uint64_t)1881315714002105U,
+      (uint64_t)2214039404983803U, (uint64_t)1331036420272667U
+    };
+  uint64_t *r1 = bscalar;
+  uint64_t *r2 = bscalar + (uint32_t)1U;
+  uint64_t *r3 = bscalar + (uint32_t)2U;
+  uint64_t *r4 = bscalar + (uint32_t)3U;
   Hacl_Impl_Ed25519_PointConstants_make_point_inf(out);
-  for (uint32_t i0 = (uint32_t)0U; i0 < (uint32_t)64U; i0++)
-  {
-    KRML_MAYBE_FOR4(i,
+  uint64_t tmp[20U] = { 0U };
+  KRML_MAYBE_FOR16(i,
+    (uint32_t)0U,
+    (uint32_t)16U,
+    (uint32_t)1U,
+    KRML_MAYBE_FOR4(i0,
       (uint32_t)0U,
       (uint32_t)4U,
       (uint32_t)1U,
       Hacl_Impl_Ed25519_PointDouble_point_double(out, out););
-    uint32_t bk = (uint32_t)256U;
-    uint64_t mask_l = (uint64_t)15U;
-    uint32_t i1 = (bk - (uint32_t)4U * i0 - (uint32_t)4U) / (uint32_t)64U;
-    uint32_t j = (bk - (uint32_t)4U * i0 - (uint32_t)4U) % (uint32_t)64U;
-    uint64_t p1 = bscalar[i1] >> j;
-    uint64_t ite;
-    if (i1 + (uint32_t)1U < (uint32_t)4U && (uint32_t)0U < j)
-    {
-      ite = p1 | bscalar[i1 + (uint32_t)1U] << ((uint32_t)64U - j);
-    }
-    else
-    {
-      ite = p1;
-    }
-    uint64_t bits_l = ite & mask_l;
-    uint64_t a_bits_l[20U] = { 0U };
-    memcpy(a_bits_l,
-      (uint64_t *)Hacl_Ed25519_PrecompTable_precomp_basepoint_table_w4,
-      (uint32_t)20U * sizeof (uint64_t));
-    KRML_MAYBE_FOR15(i2,
-      (uint32_t)0U,
-      (uint32_t)15U,
-      (uint32_t)1U,
-      uint64_t c = FStar_UInt64_eq_mask(bits_l, (uint64_t)(i2 + (uint32_t)1U));
-      const
-      uint64_t
-      *res_j =
-        Hacl_Ed25519_PrecompTable_precomp_basepoint_table_w4
-        + (i2 + (uint32_t)1U) * (uint32_t)20U;
-      for (uint32_t i = (uint32_t)0U; i < (uint32_t)20U; i++)
-      {
-        uint64_t *os = a_bits_l;
-        uint64_t x = (c & res_j[i]) | (~c & a_bits_l[i]);
-        os[i] = x;
-      });
-    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, a_bits_l);
-  }
+    uint32_t k = (uint32_t)64U - (uint32_t)4U * i - (uint32_t)4U;
+    uint64_t bits_l = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)1U, r4, k, (uint32_t)4U);
+    precomp_get_consttime(Hacl_Ed25519_PrecompTable_precomp_g_pow2_192_table_w4, bits_l, tmp);
+    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, tmp);
+    uint32_t k0 = (uint32_t)64U - (uint32_t)4U * i - (uint32_t)4U;
+    uint64_t bits_l0 = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)1U, r3, k0, (uint32_t)4U);
+    precomp_get_consttime(Hacl_Ed25519_PrecompTable_precomp_g_pow2_128_table_w4, bits_l0, tmp);
+    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, tmp);
+    uint32_t k1 = (uint32_t)64U - (uint32_t)4U * i - (uint32_t)4U;
+    uint64_t bits_l1 = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)1U, r2, k1, (uint32_t)4U);
+    precomp_get_consttime(Hacl_Ed25519_PrecompTable_precomp_g_pow2_64_table_w4, bits_l1, tmp);
+    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, tmp);
+    uint32_t k2 = (uint32_t)64U - (uint32_t)4U * i - (uint32_t)4U;
+    uint64_t bits_l2 = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)1U, r1, k2, (uint32_t)4U);
+    precomp_get_consttime(Hacl_Ed25519_PrecompTable_precomp_basepoint_table_w4, bits_l2, tmp);
+    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, tmp););
 }
 
 static inline void
@@ -1530,92 +1557,41 @@ point_mul_g_double_vartime(uint64_t *out, uint8_t *scalar1, uint8_t *scalar2, ui
       tmp1,
       (uint32_t)20U * sizeof (uint64_t)););
   uint64_t tmp10[20U] = { 0U };
-  uint64_t mask_l0 = (uint64_t)31U;
-  uint32_t i0 = (uint32_t)3U;
-  uint32_t j0 = (uint32_t)63U;
-  uint64_t p10 = bscalar1[i0] >> j0;
-  uint64_t ite0;
-  if (i0 + (uint32_t)1U < (uint32_t)4U && (uint32_t)0U < j0)
-  {
-    ite0 = p10 | bscalar1[i0 + (uint32_t)1U] << ((uint32_t)64U - j0);
-  }
-  else
-  {
-    ite0 = p10;
-  }
-  uint64_t bits_c = ite0 & mask_l0;
-  uint32_t bits_l320 = (uint32_t)bits_c;
+  uint32_t i0 = (uint32_t)255U;
+  uint64_t bits_c = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)4U, bscalar1, i0, (uint32_t)5U);
+  uint32_t bits_l32 = (uint32_t)bits_c;
   const
   uint64_t
-  *a_bits_l0 = Hacl_Ed25519_PrecompTable_precomp_basepoint_table_w5 + bits_l320 * (uint32_t)20U;
-  memcpy(out, (uint64_t *)a_bits_l0, (uint32_t)20U * sizeof (uint64_t));
-  uint64_t mask_l1 = (uint64_t)31U;
-  uint32_t i = (uint32_t)3U;
-  uint32_t j1 = (uint32_t)63U;
-  uint64_t p11 = bscalar2[i] >> j1;
-  uint64_t ite1;
-  if (i + (uint32_t)1U < (uint32_t)4U && (uint32_t)0U < j1)
-  {
-    ite1 = p11 | bscalar2[i + (uint32_t)1U] << ((uint32_t)64U - j1);
-  }
-  else
-  {
-    ite1 = p11;
-  }
-  uint64_t bits_c0 = ite1 & mask_l1;
-  uint32_t bits_l321 = (uint32_t)bits_c0;
-  const uint64_t *a_bits_l1 = table2 + bits_l321 * (uint32_t)20U;
-  memcpy(tmp10, (uint64_t *)a_bits_l1, (uint32_t)20U * sizeof (uint64_t));
+  *a_bits_l = Hacl_Ed25519_PrecompTable_precomp_basepoint_table_w5 + bits_l32 * (uint32_t)20U;
+  memcpy(out, (uint64_t *)a_bits_l, (uint32_t)20U * sizeof (uint64_t));
+  uint32_t i1 = (uint32_t)255U;
+  uint64_t bits_c0 = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)4U, bscalar2, i1, (uint32_t)5U);
+  uint32_t bits_l320 = (uint32_t)bits_c0;
+  const uint64_t *a_bits_l0 = table2 + bits_l320 * (uint32_t)20U;
+  memcpy(tmp10, (uint64_t *)a_bits_l0, (uint32_t)20U * sizeof (uint64_t));
   Hacl_Impl_Ed25519_PointAdd_point_add(out, out, tmp10);
-  for (uint32_t i2 = (uint32_t)0U; i2 < (uint32_t)51U; i2++)
+  uint64_t tmp11[20U] = { 0U };
+  for (uint32_t i = (uint32_t)0U; i < (uint32_t)51U; i++)
   {
-    KRML_MAYBE_FOR5(i1,
+    KRML_MAYBE_FOR5(i2,
       (uint32_t)0U,
       (uint32_t)5U,
       (uint32_t)1U,
       Hacl_Impl_Ed25519_PointDouble_point_double(out, out););
-    uint32_t bk = (uint32_t)255U;
-    uint64_t mask_l2 = (uint64_t)31U;
-    uint32_t i10 = (bk - (uint32_t)5U * i2 - (uint32_t)5U) / (uint32_t)64U;
-    uint32_t j2 = (bk - (uint32_t)5U * i2 - (uint32_t)5U) % (uint32_t)64U;
-    uint64_t p12 = bscalar2[i10] >> j2;
-    uint64_t ite2;
-    if (i10 + (uint32_t)1U < (uint32_t)4U && (uint32_t)0U < j2)
-    {
-      ite2 = p12 | bscalar2[i10 + (uint32_t)1U] << ((uint32_t)64U - j2);
-    }
-    else
-    {
-      ite2 = p12;
-    }
-    uint64_t bits_l = ite2 & mask_l2;
-    uint64_t a_bits_l2[20U] = { 0U };
-    uint32_t bits_l322 = (uint32_t)bits_l;
-    const uint64_t *a_bits_l10 = table2 + bits_l322 * (uint32_t)20U;
-    memcpy(a_bits_l2, (uint64_t *)a_bits_l10, (uint32_t)20U * sizeof (uint64_t));
-    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, a_bits_l2);
-    uint32_t bk0 = (uint32_t)255U;
-    uint64_t mask_l = (uint64_t)31U;
-    uint32_t i1 = (bk0 - (uint32_t)5U * i2 - (uint32_t)5U) / (uint32_t)64U;
-    uint32_t j = (bk0 - (uint32_t)5U * i2 - (uint32_t)5U) % (uint32_t)64U;
-    uint64_t p1 = bscalar1[i1] >> j;
-    uint64_t ite;
-    if (i1 + (uint32_t)1U < (uint32_t)4U && (uint32_t)0U < j)
-    {
-      ite = p1 | bscalar1[i1 + (uint32_t)1U] << ((uint32_t)64U - j);
-    }
-    else
-    {
-      ite = p1;
-    }
-    uint64_t bits_l0 = ite & mask_l;
-    uint64_t a_bits_l[20U] = { 0U };
-    uint32_t bits_l32 = (uint32_t)bits_l0;
+    uint32_t k = (uint32_t)255U - (uint32_t)5U * i - (uint32_t)5U;
+    uint64_t bits_l = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)4U, bscalar2, k, (uint32_t)5U);
+    uint32_t bits_l321 = (uint32_t)bits_l;
+    const uint64_t *a_bits_l1 = table2 + bits_l321 * (uint32_t)20U;
+    memcpy(tmp11, (uint64_t *)a_bits_l1, (uint32_t)20U * sizeof (uint64_t));
+    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, tmp11);
+    uint32_t k0 = (uint32_t)255U - (uint32_t)5U * i - (uint32_t)5U;
+    uint64_t bits_l0 = Hacl_Bignum_Lib_bn_get_bits_u64((uint32_t)4U, bscalar1, k0, (uint32_t)5U);
+    uint32_t bits_l322 = (uint32_t)bits_l0;
     const
     uint64_t
-    *a_bits_l11 = Hacl_Ed25519_PrecompTable_precomp_basepoint_table_w5 + bits_l32 * (uint32_t)20U;
-    memcpy(a_bits_l, (uint64_t *)a_bits_l11, (uint32_t)20U * sizeof (uint64_t));
-    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, a_bits_l);
+    *a_bits_l2 = Hacl_Ed25519_PrecompTable_precomp_basepoint_table_w5 + bits_l322 * (uint32_t)20U;
+    memcpy(tmp11, (uint64_t *)a_bits_l2, (uint32_t)20U * sizeof (uint64_t));
+    Hacl_Impl_Ed25519_PointAdd_point_add(out, out, tmp11);
   }
 }
 
@@ -1735,13 +1711,14 @@ static inline void sha512_pre_msg(uint8_t *hash, uint8_t *prefix, uint32_t len, 
 {
   uint8_t buf[128U] = { 0U };
   uint64_t block_state[8U] = { 0U };
-  Hacl_Streaming_SHA2_state_sha2_384
-  s = { .block_state = block_state, .buf = buf, .total_len = (uint64_t)0U };
-  Hacl_Streaming_SHA2_state_sha2_384 p = s;
-  Hacl_Hash_Core_SHA2_init_512(block_state);
-  Hacl_Streaming_SHA2_state_sha2_384 *st = &p;
-  uint32_t uu____0 = Hacl_Streaming_SHA2_update_512(st, prefix, (uint32_t)32U);
-  uint32_t uu____1 = Hacl_Streaming_SHA2_update_512(st, input, len);
+  Hacl_Streaming_MD_state_64
+  s = { .block_state = block_state, .buf = buf, .total_len = (uint64_t)(uint32_t)0U };
+  Hacl_Streaming_MD_state_64 p = s;
+  Hacl_SHA2_Scalar32_sha512_init(block_state);
+  Hacl_Streaming_MD_state_64 *st = &p;
+  Hacl_Streaming_Types_error_code
+  uu____0 = Hacl_Streaming_SHA2_update_512(st, prefix, (uint32_t)32U);
+  Hacl_Streaming_Types_error_code uu____1 = Hacl_Streaming_SHA2_update_512(st, input, len);
   Hacl_Streaming_SHA2_finish_512(st, hash);
 }
 
@@ -1756,14 +1733,16 @@ sha512_pre_pre2_msg(
 {
   uint8_t buf[128U] = { 0U };
   uint64_t block_state[8U] = { 0U };
-  Hacl_Streaming_SHA2_state_sha2_384
-  s = { .block_state = block_state, .buf = buf, .total_len = (uint64_t)0U };
-  Hacl_Streaming_SHA2_state_sha2_384 p = s;
-  Hacl_Hash_Core_SHA2_init_512(block_state);
-  Hacl_Streaming_SHA2_state_sha2_384 *st = &p;
-  uint32_t uu____0 = Hacl_Streaming_SHA2_update_512(st, prefix, (uint32_t)32U);
-  uint32_t uu____1 = Hacl_Streaming_SHA2_update_512(st, prefix2, (uint32_t)32U);
-  uint32_t uu____2 = Hacl_Streaming_SHA2_update_512(st, input, len);
+  Hacl_Streaming_MD_state_64
+  s = { .block_state = block_state, .buf = buf, .total_len = (uint64_t)(uint32_t)0U };
+  Hacl_Streaming_MD_state_64 p = s;
+  Hacl_SHA2_Scalar32_sha512_init(block_state);
+  Hacl_Streaming_MD_state_64 *st = &p;
+  Hacl_Streaming_Types_error_code
+  uu____0 = Hacl_Streaming_SHA2_update_512(st, prefix, (uint32_t)32U);
+  Hacl_Streaming_Types_error_code
+  uu____1 = Hacl_Streaming_SHA2_update_512(st, prefix2, (uint32_t)32U);
+  Hacl_Streaming_Types_error_code uu____2 = Hacl_Streaming_SHA2_update_512(st, input, len);
   Hacl_Streaming_SHA2_finish_512(st, hash);
 }
 
@@ -1802,7 +1781,7 @@ static inline void point_mul_g_compress(uint8_t *out, uint8_t *s)
 
 static inline void secret_expand(uint8_t *expanded, uint8_t *secret)
 {
-  Hacl_Hash_SHA2_hash_512(secret, (uint32_t)32U, expanded);
+  Hacl_Streaming_SHA2_hash_512(secret, (uint32_t)32U, expanded);
   uint8_t *h_low = expanded;
   uint8_t h_low0 = h_low[0U];
   uint8_t h_low31 = h_low[31U];

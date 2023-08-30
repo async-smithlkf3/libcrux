@@ -1,6 +1,7 @@
 /* MIT License
  *
- * Copyright (c) 2016-2020 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2022-2023 HACL* Contributors
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -33,10 +34,6 @@ extern "C" {
 #include "krml/internal/types.h"
 #include "krml/lowstar_endianness.h"
 #include "krml/internal/target.h"
-
-
-#include "Hacl_Krmllib.h"
-#include "Hacl_Bignum_K256.h"
 
 /*******************************************************************************
   Verified field arithmetic modulo p = 2^256 - 0x1000003D1.
@@ -212,47 +209,47 @@ Write `[scalar]p` in `out` (point multiplication or scalar multiplication).
 void Hacl_EC_K256_point_mul(uint8_t *scalar, uint64_t *p, uint64_t *out);
 
 /**
-Checks whether `p` is equal to `q` (point equality).
-
-  The function returns `true` if `p` is equal to `q` and `false` otherwise.
-
-  The arguments `p` and `q` are meant to be 15 limbs in size, i.e., uint64_t[15].
-
-  Before calling this function, the caller will need to ensure that the following
-  precondition is observed.
-  • `p` and `q` are either disjoint or equal
-*/
-bool Hacl_EC_K256_point_eq(uint64_t *p, uint64_t *q);
-
-/**
-Compress a point in projective coordinates to its compressed form.
+Convert a point from projective coordinates to its raw form.
 
   The argument `p` points to a point of 15 limbs in size, i.e., uint64_t[15].
-  The outparam `out` points to 33 bytes of valid memory, i.e., uint8_t[33].
+  The outparam `out` points to 64 bytes of valid memory, i.e., uint8_t[64].
 
   The function first converts a given point `p` from projective to affine coordinates
-  and then writes [ 0x02 for even `y` and 0x03 for odd `y`; `x` ] in `out`.
+  and then writes [ `x`; `y` ] in `out`.
 
   Before calling this function, the caller will need to ensure that the following
   precondition is observed.
-  • `p` and `out` are disjoint
+  • `p` and `out` are disjoint.
 */
-void Hacl_EC_K256_point_compress(uint64_t *p, uint8_t *out);
+void Hacl_EC_K256_point_store(uint64_t *p, uint8_t *out);
 
 /**
-Decompress a point in projective coordinates from its compressed form.
+Convert a point to projective coordinates from its raw form.
 
-  The function returns `true` for successful decompression of a compressed point
-  and `false` otherwise.
-
-  The argument `s` points to 33 bytes of valid memory, i.e., uint8_t[33].
+  The argument `b` points to 64 bytes of valid memory, i.e., uint8_t[64].
   The outparam `out` points to a point of 15 limbs in size, i.e., uint64_t[15].
 
   Before calling this function, the caller will need to ensure that the following
   precondition is observed.
-  • `s` and `out` are disjoint
+  • `b` is valid point, i.e., x < prime and y < prime and (x, y) is on the curve
+  • `b` and `out` are disjoint.
 */
-bool Hacl_EC_K256_point_decompress(uint8_t *s, uint64_t *out);
+void Hacl_EC_K256_point_load(uint8_t *b, uint64_t *out);
+
+/**
+Check whether a point is valid.
+
+  The function returns `true` if a point is valid and `false` otherwise.
+
+  The argument `b` points to 64 bytes of valid memory, i.e., uint8_t[64].
+
+  The point (x || y) is valid:
+    • x < prime and y < prime
+    • (x, y) is on the curve.
+
+  This function is NOT constant-time.
+*/
+bool Hacl_EC_K256_is_point_valid(uint8_t *b);
 
 #if defined(__cplusplus)
 }
