@@ -1,6 +1,7 @@
 /* MIT License
  *
- * Copyright (c) 2016-2020 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2022-2023 HACL* Contributors
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -24,8 +25,6 @@
 
 #include "Hacl_Streaming_Poly1305_32.h"
 
-
-
 Hacl_Streaming_Poly1305_32_poly1305_32_state *Hacl_Streaming_Poly1305_32_create_in(uint8_t *k)
 {
   uint8_t *buf = (uint8_t *)KRML_HOST_CALLOC((uint32_t)16U, sizeof (uint8_t));
@@ -35,8 +34,8 @@ Hacl_Streaming_Poly1305_32_poly1305_32_state *Hacl_Streaming_Poly1305_32_create_
   memcpy(k_, k, (uint32_t)32U * sizeof (uint8_t));
   uint8_t *k_0 = k_;
   Hacl_Streaming_Poly1305_32_poly1305_32_state
-  s = { .block_state = block_state, .buf = buf, .total_len = (uint64_t)0U, .p_key = k_0 };
-  KRML_CHECK_SIZE(sizeof (Hacl_Streaming_Poly1305_32_poly1305_32_state), (uint32_t)1U);
+  s =
+    { .block_state = block_state, .buf = buf, .total_len = (uint64_t)(uint32_t)0U, .p_key = k_0 };
   Hacl_Streaming_Poly1305_32_poly1305_32_state
   *p =
     (Hacl_Streaming_Poly1305_32_poly1305_32_state *)KRML_HOST_MALLOC(sizeof (
@@ -57,21 +56,16 @@ Hacl_Streaming_Poly1305_32_init(uint8_t *k, Hacl_Streaming_Poly1305_32_poly1305_
   Hacl_Poly1305_32_poly1305_init(block_state, k);
   memcpy(k_, k, (uint32_t)32U * sizeof (uint8_t));
   uint8_t *k_1 = k_;
-  s[0U] =
-    (
-      (Hacl_Streaming_Poly1305_32_poly1305_32_state){
-        .block_state = block_state,
-        .buf = buf,
-        .total_len = (uint64_t)0U,
-        .p_key = k_1
-      }
-    );
+  Hacl_Streaming_Poly1305_32_poly1305_32_state
+  tmp =
+    { .block_state = block_state, .buf = buf, .total_len = (uint64_t)(uint32_t)0U, .p_key = k_1 };
+  s[0U] = tmp;
 }
 
 /**
 0 = success, 1 = max length exceeded
 */
-uint32_t
+Hacl_Streaming_Types_error_code
 Hacl_Streaming_Poly1305_32_update(
   Hacl_Streaming_Poly1305_32_poly1305_32_state *p,
   uint8_t *data,
@@ -82,7 +76,7 @@ Hacl_Streaming_Poly1305_32_update(
   uint64_t total_len = s.total_len;
   if ((uint64_t)len > (uint64_t)0xffffffffU - total_len)
   {
-    return (uint32_t)1U;
+    return Hacl_Streaming_Types_MaximumLengthExceeded;
   }
   uint32_t sz;
   if (total_len % (uint64_t)(uint32_t)16U == (uint64_t)0U && total_len > (uint64_t)0U)
@@ -255,7 +249,7 @@ Hacl_Streaming_Poly1305_32_update(
         }
       );
   }
-  return (uint32_t)0U;
+  return Hacl_Streaming_Types_Success;
 }
 
 void

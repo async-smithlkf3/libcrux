@@ -1,6 +1,7 @@
 /* MIT License
  *
- * Copyright (c) 2016-2020 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2022-2023 HACL* Contributors
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -25,6 +26,7 @@
 #include "Hacl_EC_K256.h"
 
 #include "internal/Hacl_K256_ECDSA.h"
+#include "internal/Hacl_Bignum_K256.h"
 
 /*******************************************************************************
   Verified field arithmetic modulo p = 2^256 - 0x1000003D1.
@@ -273,69 +275,71 @@ void Hacl_EC_K256_point_mul(uint8_t *scalar, uint64_t *p, uint64_t *out)
 }
 
 /**
-Checks whether `p` is equal to `q` (point equality).
-
-  The function returns `true` if `p` is equal to `q` and `false` otherwise.
-
-  The arguments `p` and `q` are meant to be 15 limbs in size, i.e., uint64_t[15].
-
-  Before calling this function, the caller will need to ensure that the following
-  precondition is observed.
-  • `p` and `q` are either disjoint or equal
-*/
-bool Hacl_EC_K256_point_eq(uint64_t *p, uint64_t *q)
-{
-  return Hacl_Impl_K256_Point_point_eq(p, q);
-}
-
-/**
-Compress a point in projective coordinates to its compressed form.
+Convert a point from projective coordinates to its raw form.
 
   The argument `p` points to a point of 15 limbs in size, i.e., uint64_t[15].
-  The outparam `out` points to 33 bytes of valid memory, i.e., uint8_t[33].
+  The outparam `out` points to 64 bytes of valid memory, i.e., uint8_t[64].
 
   The function first converts a given point `p` from projective to affine coordinates
-  and then writes [ 0x02 for even `y` and 0x03 for odd `y`; `x` ] in `out`.
+  and then writes [ `x`; `y` ] in `out`.
 
   Before calling this function, the caller will need to ensure that the following
   precondition is observed.
-  • `p` and `out` are disjoint
+  • `p` and `out` are disjoint.
 */
-void Hacl_EC_K256_point_compress(uint64_t *p, uint8_t *out)
+void Hacl_EC_K256_point_store(uint64_t *p, uint8_t *out)
 {
-  uint64_t xa[5U] = { 0U };
-  uint64_t ya[5U] = { 0U };
-  uint64_t *x1 = p;
-  uint64_t *y1 = p + (uint32_t)5U;
-  uint64_t *z1 = p + (uint32_t)10U;
-  uint64_t zinv[5U] = { 0U };
-  Hacl_Impl_K256_Finv_finv(zinv, z1);
-  Hacl_K256_Field_fmul(xa, x1, zinv);
-  Hacl_K256_Field_fmul(ya, y1, zinv);
-  Hacl_Impl_K256_Point_aff_point_compress_vartime(out, xa, ya);
+  Hacl_Impl_K256_Point_point_store(out, p);
 }
 
 /**
-Decompress a point in projective coordinates from its compressed form.
+Convert a point to projective coordinates from its raw form.
 
-  The function returns `true` for successful decompression of a compressed point
-  and `false` otherwise.
-
-  The argument `s` points to 33 bytes of valid memory, i.e., uint8_t[33].
+  The argument `b` points to 64 bytes of valid memory, i.e., uint8_t[64].
   The outparam `out` points to a point of 15 limbs in size, i.e., uint64_t[15].
 
   Before calling this function, the caller will need to ensure that the following
   precondition is observed.
-  • `s` and `out` are disjoint
+  • `b` is valid point, i.e., x < prime and y < prime and (x, y) is on the curve
+  • `b` and `out` are disjoint.
 */
-bool Hacl_EC_K256_point_decompress(uint8_t *s, uint64_t *out)
+void Hacl_EC_K256_point_load(uint8_t *b, uint64_t *out)
 {
-  uint64_t *px = out;
-  uint64_t *py = out + (uint32_t)5U;
-  uint64_t *pz = out + (uint32_t)10U;
-  bool b = Hacl_Impl_K256_Point_aff_point_decompress_vartime(px, py, s);
-  memset(pz, 0U, (uint32_t)5U * sizeof (uint64_t));
-  pz[0U] = (uint64_t)1U;
-  return b;
+  uint64_t p_aff[10U] = { 0U };
+  uint64_t *px = p_aff;
+  uint64_t *py = p_aff + (uint32_t)5U;
+  uint8_t *pxb = b;
+  uint8_t *pyb = b + (uint32_t)32U;
+  Hacl_K256_Field_load_felem(px, pxb);
+  Hacl_K256_Field_load_felem(py, pyb);
+  uint64_t *x = p_aff;
+  uint64_t *y = p_aff + (uint32_t)5U;
+  uint64_t *x1 = out;
+  uint64_t *y1 = out + (uint32_t)5U;
+  uint64_t *z1 = out + (uint32_t)10U;
+  memcpy(x1, x, (uint32_t)5U * sizeof (uint64_t));
+  memcpy(y1, y, (uint32_t)5U * sizeof (uint64_t));
+  memset(z1, 0U, (uint32_t)5U * sizeof (uint64_t));
+  z1[0U] = (uint64_t)1U;
+}
+
+/**
+Check whether a point is valid.
+
+  The function returns `true` if a point is valid and `false` otherwise.
+
+  The argument `b` points to 64 bytes of valid memory, i.e., uint8_t[64].
+
+  The point (x || y) is valid:
+    • x < prime and y < prime
+    • (x, y) is on the curve.
+
+  This function is NOT constant-time.
+*/
+bool Hacl_EC_K256_is_point_valid(uint8_t *b)
+{
+  uint64_t p[10U] = { 0U };
+  bool res = Hacl_Impl_K256_Point_aff_point_load_vartime(p, b);
+  return res;
 }
 

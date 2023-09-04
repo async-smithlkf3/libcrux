@@ -1,6 +1,7 @@
 /* MIT License
  *
- * Copyright (c) 2016-2020 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2022-2023 HACL* Contributors
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -34,16 +35,8 @@ extern "C" {
 #include "krml/lowstar_endianness.h"
 #include "krml/internal/target.h"
 
-
 #include "Lib_Memzero0.h"
 #include "Hacl_Krmllib.h"
-#include "Hacl_Impl_Blake2_Constants.h"
-
-#define Hacl_Impl_Blake2_Core_M32 0
-#define Hacl_Impl_Blake2_Core_M128 1
-#define Hacl_Impl_Blake2_Core_M256 2
-
-typedef uint8_t Hacl_Impl_Blake2_Core_m_spec;
 
 void Hacl_Blake2b_32_blake2b_init(uint64_t *hash, uint32_t kk, uint32_t nn);
 
@@ -98,6 +91,8 @@ Hacl_Blake2b_32_blake2b(
   uint8_t *k
 );
 
+uint64_t *Hacl_Blake2b_32_blake2b_malloc(void);
+
 void Hacl_Blake2s_32_blake2s_init(uint32_t *hash, uint32_t kk, uint32_t nn);
 
 void
@@ -150,6 +145,8 @@ Hacl_Blake2s_32_blake2s(
   uint32_t kk,
   uint8_t *k
 );
+
+uint32_t *Hacl_Blake2s_32_blake2s_malloc(void);
 
 #if defined(__cplusplus)
 }

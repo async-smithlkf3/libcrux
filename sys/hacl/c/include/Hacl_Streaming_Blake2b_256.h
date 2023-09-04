@@ -1,6 +1,7 @@
 /* MIT License
  *
- * Copyright (c) 2016-2020 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation
+ * Copyright (c) 2022-2023 HACL* Contributors
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -34,12 +35,9 @@ extern "C" {
 #include "krml/lowstar_endianness.h"
 #include "krml/internal/target.h"
 
-
-#include "Hacl_Streaming_Blake2.h"
-#include "Hacl_Spec.h"
+#include "Hacl_Streaming_Types.h"
 #include "Hacl_Krmllib.h"
 #include "Hacl_Hash_Blake2b_256.h"
-#include "Hacl_Hash_Blake2.h"
 
 typedef struct Hacl_Streaming_Blake2b_256_blake2b_256_block_state_s
 {
@@ -60,7 +58,7 @@ Hacl_Streaming_Blake2b_256_blake2b_256_state;
   State allocation function when there is no key
 */
 Hacl_Streaming_Blake2b_256_blake2b_256_state
-*Hacl_Streaming_Blake2b_256_blake2b_256_no_key_create_in();
+*Hacl_Streaming_Blake2b_256_blake2b_256_no_key_create_in(void);
 
 /**
   (Re-)initialization function when there is no key
@@ -73,7 +71,7 @@ Hacl_Streaming_Blake2b_256_blake2b_256_no_key_init(
 /**
   Update function when there is no key; 0 = success, 1 = max length exceeded
 */
-uint32_t
+Hacl_Streaming_Types_error_code
 Hacl_Streaming_Blake2b_256_blake2b_256_no_key_update(
   Hacl_Streaming_Blake2b_256_blake2b_256_state *p,
   uint8_t *data,
