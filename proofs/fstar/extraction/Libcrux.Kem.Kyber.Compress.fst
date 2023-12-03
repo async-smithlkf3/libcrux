@@ -47,13 +47,15 @@ let compress_ciphertext_coefficient (coefficient_bits: u8) (fe: u16)
   <:
   i32
 
-let decompress_ciphertext_coefficient (coefficient_bits: u8) (fe: i32)
-    : Prims.Pure i32
-      (requires
+let decompress_pre (coefficient_bits: u8) (fe: i32) = 
         (coefficient_bits =. 4uy || coefficient_bits =. 5uy || coefficient_bits =. 10uy ||
         coefficient_bits =. 11uy) &&
         fe >=. 0l &&
-        fe <. (Core.Num.impl__i32__pow 2l (cast (coefficient_bits <: u8) <: u32) <: i32))
+        fe <. (Core.Num.impl__i32__pow 2l (cast (coefficient_bits <: u8) <: u32) <: i32)
+
+let decompress_ciphertext_coefficient (coefficient_bits: u8) (fe: i32)
+    : Prims.Pure i32
+      (requires (decompress_pre coefficient_bits fe))
       (ensures
         fun result ->
           let result:i32 = result in

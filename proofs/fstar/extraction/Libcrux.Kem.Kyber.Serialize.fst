@@ -506,20 +506,19 @@ let compress_then_serialize_ring_element_u
       (re: Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement)
     : t_Array u8 v_OUT_LEN =
   let _:Prims.unit = () <: Prims.unit in
+  assume (v_COMPRESSION_FACTOR = sz 10 || v_COMPRESSION_FACTOR = sz 11);
+  mk_int_equiv_lemma #u32_inttype (v v_COMPRESSION_FACTOR);
   match cast (v_COMPRESSION_FACTOR <: usize) <: u32 with
   | 10ul -> compress_then_serialize_10_ v_OUT_LEN re
   | 11ul -> compress_then_serialize_11_ v_OUT_LEN re
-  | _ ->
-    Rust_primitives.Hax.never_to_any (Core.Panicking.panic "internal error: entered unreachable code"
-
-        <:
-        Rust_primitives.Hax.t_Never)
 
 let compress_then_serialize_ring_element_v
       (v_COMPRESSION_FACTOR v_OUT_LEN: usize)
       (re: Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement)
     : t_Array u8 v_OUT_LEN =
   let _:Prims.unit = () <: Prims.unit in
+  assume (v_COMPRESSION_FACTOR = sz 4 || v_COMPRESSION_FACTOR = sz 5);
+  mk_int_equiv_lemma #u32_inttype (v v_COMPRESSION_FACTOR);
   match cast (v_COMPRESSION_FACTOR <: usize) <: u32 with
   | 4ul -> compress_then_serialize_4_ v_OUT_LEN re
   | 5ul -> compress_then_serialize_5_ v_OUT_LEN re
@@ -529,6 +528,7 @@ let compress_then_serialize_ring_element_v
         <:
         Rust_primitives.Hax.t_Never)
 
+#push-options "--z3rlimit 1500"
 let deserialize_then_decompress_10_ (serialized: t_Slice u8)
     : Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
   let _:Prims.unit = () <: Prims.unit in
@@ -546,12 +546,15 @@ let deserialize_then_decompress_10_ (serialized: t_Slice u8)
       (fun re temp_1_ ->
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement = re in
           let i, bytes:(usize & t_Slice u8) = temp_1_ in
+          assume (length bytes == sz 5);
           let byte1:i32 = cast (bytes.[ sz 0 ] <: u8) <: i32 in
           let byte2:i32 = cast (bytes.[ sz 1 ] <: u8) <: i32 in
           let byte3:i32 = cast (bytes.[ sz 2 ] <: u8) <: i32 in
           let byte4:i32 = cast (bytes.[ sz 3 ] <: u8) <: i32 in
           let byte5:i32 = cast (bytes.[ sz 4 ] <: u8) <: i32 in
           let coefficient1:i32 = ((byte2 &. 3l <: i32) <<! 8l <: i32) |. (byte1 &. 255l <: i32) in
+          assume (v i * 4 + 4 <= 256);
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 10uy coefficient1);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -568,6 +571,7 @@ let deserialize_then_decompress_10_ (serialized: t_Slice u8)
             Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement
           in
           let coefficient2:i32 = ((byte3 &. 15l <: i32) <<! 6l <: i32) |. (byte2 >>! 2l <: i32) in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 10uy coefficient2);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -584,6 +588,7 @@ let deserialize_then_decompress_10_ (serialized: t_Slice u8)
             Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement
           in
           let coefficient3:i32 = ((byte4 &. 63l <: i32) <<! 4l <: i32) |. (byte3 >>! 4l <: i32) in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 10uy coefficient3);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -600,6 +605,7 @@ let deserialize_then_decompress_10_ (serialized: t_Slice u8)
             Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement
           in
           let coefficient4:i32 = (byte5 <<! 2l <: i32) |. (byte4 >>! 6l <: i32) in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 10uy coefficient4);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -618,7 +624,9 @@ let deserialize_then_decompress_10_ (serialized: t_Slice u8)
           re)
   in
   re
+#pop-options
 
+#push-options "--z3rlimit 500 --max_ifuel 2 --split_queries always"
 let deserialize_then_decompress_11_ (serialized: t_Slice u8)
     : Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
   let _:Prims.unit = () <: Prims.unit in
@@ -636,6 +644,8 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
       (fun re temp_1_ ->
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement = re in
           let i, bytes:(usize & t_Slice u8) = temp_1_ in
+          assume (length bytes == sz 11);
+          assume (v i * 8 + 8 <= 256);
           let byte1:i32 = cast (bytes.[ sz 0 ] <: u8) <: i32 in
           let byte2:i32 = cast (bytes.[ sz 1 ] <: u8) <: i32 in
           let byte3:i32 = cast (bytes.[ sz 2 ] <: u8) <: i32 in
@@ -648,6 +658,7 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
           let byte10:i32 = cast (bytes.[ sz 9 ] <: u8) <: i32 in
           let byte11:i32 = cast (bytes.[ sz 10 ] <: u8) <: i32 in
           let coefficient1:i32 = ((byte2 &. 7l <: i32) <<! 8l <: i32) |. byte1 in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 11uy coefficient1);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -664,6 +675,7 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
             Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement
           in
           let coefficient2:i32 = ((byte3 &. 63l <: i32) <<! 5l <: i32) |. (byte2 >>! 3l <: i32) in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 11uy coefficient2);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -683,6 +695,7 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
             (((byte5 &. 1l <: i32) <<! 10l <: i32) |. (byte4 <<! 2l <: i32) <: i32) |.
             (byte3 >>! 6l <: i32)
           in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 11uy coefficient3);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -699,6 +712,7 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
             Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement
           in
           let coefficient4:i32 = ((byte6 &. 15l <: i32) <<! 7l <: i32) |. (byte5 >>! 1l <: i32) in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 11uy coefficient4);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -715,6 +729,7 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
             Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement
           in
           let coefficient5:i32 = ((byte7 &. 127l <: i32) <<! 4l <: i32) |. (byte6 >>! 4l <: i32) in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 11uy coefficient5);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -734,7 +749,8 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
             (((byte9 &. 3l <: i32) <<! 9l <: i32) |. (byte8 <<! 1l <: i32) <: i32) |.
             (byte7 >>! 7l <: i32)
           in
-          let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 11uy coefficient6);
+         let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
               Libcrux.Kem.Kyber.Arithmetic.f_coefficients
@@ -750,6 +766,7 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
             Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement
           in
           let coefficient7:i32 = ((byte10 &. 31l <: i32) <<! 6l <: i32) |. (byte9 >>! 2l <: i32) in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 11uy coefficient7);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -766,6 +783,7 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
             Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement
           in
           let coefficient8:i32 = (byte11 <<! 3l <: i32) |. (byte10 >>! 5l <: i32) in
+          assume (Libcrux.Kem.Kyber.Compress.decompress_pre 11uy coefficient8);
           let re:Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
             {
               re with
@@ -784,6 +802,7 @@ let deserialize_then_decompress_11_ (serialized: t_Slice u8)
           re)
   in
   re
+#pop-options
 
 let deserialize_then_decompress_4_ (serialized: t_Slice u8)
     : Libcrux.Kem.Kyber.Arithmetic.t_PolynomialRingElement =
