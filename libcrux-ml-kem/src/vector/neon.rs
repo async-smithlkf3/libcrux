@@ -2,7 +2,7 @@
 
 use super::{Operations, FIELD_MODULUS};
 
-// mod rejsample;
+// mod sampling;
 mod vector_type;
 mod arithmetic;
 mod compress;
@@ -16,9 +16,6 @@ use compress::*;
 use ntt::*;
 use serialize::*;
 
-// This is an empty shell, calling into standalone functions in `simd128ops`.
-// This is due to limitations in F* and hax to deal with large trait implementations
-// See hacspec/hax#638 for more details.
 impl Operations for SIMD128Vector {
     #[inline(always)]
     fn ZERO() -> Self {
