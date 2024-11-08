@@ -3,18 +3,6 @@ module Libcrux_ml_dsa.Ml_dsa_generic.Instantiations.Avx2
 open Core
 open FStar.Mul
 
-let _ =
-  (* This module has implicit dependencies, here we make them explicit. *)
-  (* The implicit dependencies arise from typeclasses instances. *)
-  let open Libcrux_ml_dsa.Hash_functions.Portable in
-  let open Libcrux_ml_dsa.Hash_functions.Shake128 in
-  let open Libcrux_ml_dsa.Hash_functions.Shake256 in
-  let open Libcrux_ml_dsa.Hash_functions.Simd256 in
-  let open Libcrux_ml_dsa.Pre_hash in
-  let open Libcrux_ml_dsa.Simd.Avx2 in
-  let open Libcrux_ml_dsa.Simd.Traits in
-  ()
-
 /// Generate key pair.
 val generate_key_pair
       (v_ROWS_IN_A v_COLUMNS_IN_A v_ETA v_ERROR_RING_ELEMENT_SIZE v_SIGNING_KEY_SIZE v_VERIFICATION_KEY_SIZE:
