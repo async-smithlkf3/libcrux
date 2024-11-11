@@ -7,6 +7,7 @@
 use libcrux_hacl_rs::fstar;
 use libcrux_hacl_rs::lowstar;
 use libcrux_hacl_rs::streaming_types;
+use libcrux_macros as krml;
 
 pub const h224: [u32; 8] = [
     0xc1059ed8u32,

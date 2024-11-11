@@ -4,6 +4,8 @@
 #![allow(unused_assignments)]
 #![allow(unreachable_patterns)]
 
+use libcrux_macros as krml;
+
 use libcrux_hacl_rs::bignum;
 use libcrux_hacl_rs::fstar;
 use libcrux_hacl_rs::lowstar;
@@ -1253,70 +1255,6 @@ pub(crate) fn point_negate(p: &[u64], out: &mut [u64]) {
     (t1.0[0usize..5usize]).copy_from_slice(&t.0[0usize..5usize]);
     crate::hacl::ed25519::fdifference(t1.1, &zero, t.1);
     crate::hacl::ed25519::reduce_513(t1.1)
-}
-
-pub(crate) fn point_mul(out: &mut [u64], scalar: &[u8], q: &[u64]) {
-    let mut bscalar: [u64; 4] = [0u64; 4usize];
-    krml::unroll_for!(4, "i", 0u32, 1u32, {
-        let bj: (&[u8], &[u8]) = scalar.split_at(i.wrapping_mul(8u32) as usize);
-        let u: u64 = lowstar::endianness::load64_le(bj.1);
-        let r: u64 = u;
-        let x: u64 = r;
-        let os: (&mut [u64], &mut [u64]) = bscalar.split_at_mut(0usize);
-        os.1[i as usize] = x
-    });
-    let mut table: [u64; 320] = [0u64; 320usize];
-    let mut tmp: [u64; 20] = [0u64; 20usize];
-    let t0: (&mut [u64], &mut [u64]) = table.split_at_mut(0usize);
-    let t1: (&mut [u64], &mut [u64]) = t0.1.split_at_mut(20usize);
-    crate::hacl::ed25519::make_point_inf(t1.0);
-    (t1.1[0usize..20usize]).copy_from_slice(&q[0usize..20usize]);
-    lowstar::ignore::ignore::<&[u64]>(&table);
-    krml::unroll_for!(7, "i", 0u32, 1u32, {
-        let t11: (&[u64], &[u64]) =
-            table.split_at(i.wrapping_add(1u32).wrapping_mul(20u32) as usize);
-        let mut p_copy: [u64; 20] = [0u64; 20usize];
-        ((&mut p_copy)[0usize..20usize]).copy_from_slice(&t11.1[0usize..20usize]);
-        crate::hacl::ed25519::point_double(&mut tmp, &p_copy);
-        ((&mut table)[2u32.wrapping_mul(i).wrapping_add(2u32).wrapping_mul(20u32) as usize
-            ..2u32.wrapping_mul(i).wrapping_add(2u32).wrapping_mul(20u32) as usize + 20usize])
-            .copy_from_slice(&(&tmp)[0usize..20usize]);
-        let t2: (&[u64], &[u64]) =
-            table.split_at(2u32.wrapping_mul(i).wrapping_add(2u32).wrapping_mul(20u32) as usize);
-        let mut p_copy0: [u64; 20] = [0u64; 20usize];
-        ((&mut p_copy0)[0usize..20usize]).copy_from_slice(&q[0usize..20usize]);
-        crate::hacl::ed25519::point_add(&mut tmp, &p_copy0, t2.1);
-        ((&mut table)[2u32.wrapping_mul(i).wrapping_add(3u32).wrapping_mul(20u32) as usize
-            ..2u32.wrapping_mul(i).wrapping_add(3u32).wrapping_mul(20u32) as usize + 20usize])
-            .copy_from_slice(&(&tmp)[0usize..20usize])
-    });
-    crate::hacl::ed25519::make_point_inf(out);
-    let mut tmp0: [u64; 20] = [0u64; 20usize];
-    for i in 0u32..64u32 {
-        krml::unroll_for!(4, "_i", 0u32, 1u32, {
-            let mut p_copy: [u64; 20] = [0u64; 20usize];
-            ((&mut p_copy)[0usize..20usize]).copy_from_slice(&out[0usize..20usize]);
-            crate::hacl::ed25519::point_double(out, &p_copy)
-        });
-        let k: u32 = 256u32.wrapping_sub(4u32.wrapping_mul(i)).wrapping_sub(4u32);
-        let bits_l: u64 = bignum::bignum_base::bn_get_bits_u64(4u32, &bscalar, k, 4u32);
-        lowstar::ignore::ignore::<&[u64]>(&table);
-        ((&mut tmp0)[0usize..20usize])
-            .copy_from_slice(&(&(&table)[0usize..] as &[u64])[0usize..20usize]);
-        krml::unroll_for!(15, "i0", 0u32, 1u32, {
-            let c: u64 = fstar::uint64::eq_mask(bits_l, i0.wrapping_add(1u32) as u64);
-            let res_j: (&[u64], &[u64]) =
-                table.split_at(i0.wrapping_add(1u32).wrapping_mul(20u32) as usize);
-            krml::unroll_for!(20, "i1", 0u32, 1u32, {
-                let x: u64 = c & res_j.1[i1 as usize] | !c & (&tmp0)[i1 as usize];
-                let os: (&mut [u64], &mut [u64]) = tmp0.split_at_mut(0usize);
-                os.1[i1 as usize] = x
-            })
-        });
-        let mut p_copy: [u64; 20] = [0u64; 20usize];
-        ((&mut p_copy)[0usize..20usize]).copy_from_slice(&out[0usize..20usize]);
-        crate::hacl::ed25519::point_add(out, &p_copy, &tmp0)
-    }
 }
 
 #[inline]

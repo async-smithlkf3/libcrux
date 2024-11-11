@@ -1,5 +1,7 @@
 [package]
 name = "libcrux-sha2"
+description = "Formally verified SHA2 hash library"
+
 version.workspace = true
 authors.workspace = true
 license.workspace = true
@@ -14,6 +16,6 @@ portable_hacl = ["hacl"]
 hacl = ["dep:libcrux-hacl-rs"]
 
 [dependencies]
-libcrux-hacl-rs = { version = "0.1.0", path = "../libcrux-hacl-rs", optional = true }
-libcrux-traits = { path = "../libcrux-traits/" }
-krml = { package = "libcrux-hacl-rs-krml", path = "../libcrux-hacl-rs-krml" }
+libcrux-hacl-rs = { version = "=0.0.2-beta.2", path = "../hacl-rs", optional = true }
+libcrux-traits = { version = "=0.0.2-beta.2", path = "../traits/" }
+libcrux-macros = { version = "=0.0.2-beta.2", path = "../macros" }
