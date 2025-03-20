@@ -5,8 +5,14 @@ open FStar.Mul
 
 let rejection_sample_less_than_field_modulus_pre (randomness: t_Slice u8) (out: t_Slice i32)
     : Hax_lib.Prop.t_Prop =
-  Seq.length randomness / 3 <= Lib.IntTypes.max_size_t /\
-  Seq.length randomness / 3 <= Seq.length out
+  b2t
+  ((((Core.Slice.impl__len #u8 randomness <: usize) /! mk_usize 3 <: usize) <=. mk_usize 4294967295
+      <:
+      bool) &&
+    (((Core.Slice.impl__len #u8 randomness <: usize) /! mk_usize 3 <: usize) <=.
+      (Core.Slice.impl__len #i32 out <: usize)
+      <:
+      bool))
 
 let rejection_sample_less_than_field_modulus_post
       (randomness: t_Slice u8)
@@ -18,8 +24,14 @@ let rejection_sample_less_than_field_modulus_post
 
 let rejection_sample_less_than_eta_equals_2_pre (randomness: t_Slice u8) (out: t_Slice i32)
     : Hax_lib.Prop.t_Prop =
-  Seq.length randomness * 2 <= Lib.IntTypes.max_size_t /\
-  Seq.length randomness * 2 <= Seq.length out
+  b2t
+  ((((Core.Slice.impl__len #u8 randomness <: usize) *! mk_usize 2 <: usize) <=. mk_usize 4294967295
+      <:
+      bool) &&
+    (((Core.Slice.impl__len #u8 randomness <: usize) *! mk_usize 2 <: usize) <=.
+      (Core.Slice.impl__len #i32 out <: usize)
+      <:
+      bool))
 
 let rejection_sample_less_than_eta_equals_2_post
       (randomness: t_Slice u8)
