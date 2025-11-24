@@ -20,7 +20,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: dorny/paths-filter@v3
         id: changes
         with:
@@ -63,7 +63,7 @@ jobs:
         working-directory: libcrux-ml-kem/extracts/c_header_only
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Extract C
         run: |
@@ -89,7 +89,7 @@ jobs:
         working-directory: libcrux-ml-kem/extracts/cpp_header_only
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Extract C++
         run: |
@@ -121,7 +121,7 @@ jobs:
           name: c-extraction-ml-kem
           path: ~/mlkem-c-extraction
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: Diff Extraction C++
         run: |
