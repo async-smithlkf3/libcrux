@@ -112,11 +112,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           name: cpp-extraction-ml-kem
           path: ~/mlkem-cpp-extraction
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           name: c-extraction-ml-kem
           path: ~/mlkem-c-extraction
@@ -149,7 +149,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           name: c-extraction-ml-kem
 
@@ -186,7 +186,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           name: cpp-extraction-ml-kem
 
