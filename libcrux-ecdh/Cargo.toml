@@ -14,7 +14,7 @@ repository.workspace = true
 path = "src/ecdh.rs"
 
 [dependencies]
-rand = { version = "0.9", default-features = false }
+rand = { version = "0.10", default-features = false }
 libcrux-curve25519 = { version = "=0.0.3", path = "../curve25519" }
 libcrux-p256 = { version = "=0.0.3", path = "../p256", features = [
     "expose-hacl",
